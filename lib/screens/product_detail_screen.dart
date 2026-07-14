@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../controllers/cart_controller.dart';
 import '../controllers/product_controller.dart';
+import '../controllers/location_controller.dart';
 import '../models/product_model.dart';
 import '../theme/app_theme.dart';
 
@@ -30,6 +31,8 @@ class ClsProductDetailScreen extends StatelessWidget {
     
     final M_Product product = Get.arguments as M_Product;
     final cartController = Get.find<C_CartController>();
+    final locationController = Get.find<C_LocationController>();
+    final mapController = MapController();
     final currentImage = 0.obs;
 
     return Scaffold(
@@ -410,32 +413,74 @@ class ClsProductDetailScreen extends StatelessWidget {
                       border: Border.all(color: ClsAppTheme.accentCyan.withValues(alpha: 0.3)),
                     ),
                     clipBehavior: Clip.hardEdge,
-                    child: FlutterMap(
-                      options: MapOptions(
-                        initialCenter: const LatLng(-6.200000, 106.816666), // Contoh lokasi (Jakarta)
-                        initialZoom: 14.0,
-                        interactionOptions: const InteractionOptions(
-                          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                        ),
-                      ),
+                    child: Stack(
                       children: [
-                        TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.uas.project_uas', // Ganti dengan nama paketmu
-                        ),
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: const LatLng(-6.200000, 106.816666),
-                              width: 50,
-                              height: 50,
-                              child: const Icon(
-                                Icons.location_on,
-                                color: ClsAppTheme.accentRed,
-                                size: 40,
+                        Obx(() {
+                          final center = locationController.currentLocation.value ??
+                              locationController.defaultLocation;
+
+                          return FlutterMap(
+                            mapController: mapController,
+                            options: MapOptions(
+                              initialCenter: center,
+                              initialZoom: 14.0,
+                              interactionOptions: const InteractionOptions(
+                                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                               ),
                             ),
-                          ],
+                            children: [
+                              TileLayer(
+                                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                userAgentPackageName: 'com.uas.project_uas',
+                              ),
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: center,
+                                    width: 50,
+                                    height: 50,
+                                    child: Icon(
+                                      Icons.location_on,
+                                      color: locationController.currentLocation.value != null 
+                                        ? ClsAppTheme.accentCyan 
+                                        : ClsAppTheme.accentRed,
+                                      size: 40,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          );
+                        }),
+                        // Tombol Locate Me
+                        Positioned(
+                          right: 16,
+                          bottom: 16,
+                          child: Obx(() => FloatingActionButton(
+                            mini: true,
+                            backgroundColor: ClsAppTheme.accentCyan,
+                            onPressed: locationController.isGettingLocation.value
+                                ? null
+                                : () async {
+                                    await locationController.Fung_getCurrentLocation();
+                                    if (locationController.currentLocation.value != null) {
+                                      mapController.move(
+                                        locationController.currentLocation.value!,
+                                        15.0,
+                                      );
+                                    }
+                                  },
+                            child: locationController.isGettingLocation.value
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.my_location, color: Colors.white),
+                          )),
                         ),
                       ],
                     ),
